@@ -67,3 +67,39 @@ def test_serial_open_missing_port():
     assert isinstance(list_ports(), list)
     with pytest.raises(TransportError):
         SerialTransport("COM_DOES_NOT_EXIST").open()
+
+
+def test_serial_open_failure_message_mentions_port_and_busy():
+    with pytest.raises(TransportError, match="^无法打开 COM_DOES_NOT_EXIST"):
+        SerialTransport("COM_DOES_NOT_EXIST").open()
+
+
+class _FakeSerial:
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+        self.timeout_sets = 0
+        self.is_open = True
+
+    @property
+    def timeout(self):
+        return 0.05
+
+    @timeout.setter
+    def timeout(self, value):
+        self.timeout_sets += 1
+
+    def read(self, n):
+        return self.chunks.pop(0) if self.chunks else b""
+
+    @property
+    def in_waiting(self):
+        return 0
+
+
+def test_serial_read_does_not_reconfigure_port():
+    t = SerialTransport("COMX")
+    fake = _FakeSerial([b"", b"\x68"])
+    t._serial = fake
+    assert t.read(0.2) == b"\x68"
+    assert t.read(0.01) == b""
+    assert fake.timeout_sets == 0

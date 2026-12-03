@@ -10,7 +10,7 @@ from .protocol.catalog import ADDRESS_ITEM, CHECK_ITEMS, PROBE_1997, DataItem
 from .protocol.codes import explain_err
 from .protocol.decode import Decoded
 from .protocol.frame import WILDCARD_ADDRESS
-from .session import VALID_FRAME_OUTCOMES, Outcome, ReadResult, Session
+from .session import VALID_FRAME_OUTCOMES, Outcome, ReadResult, Session, StopRequested
 
 __all__ = [
     "RowStatus", "CheckRow", "Verdict", "CheckSummary", "ProbeResult", "NO_REPLY_SKIP_AFTER",
@@ -128,23 +128,57 @@ def probe_1997(session: Session, address: str | None) -> ProbeResult:
 def scan_baud(session: Session, address: str | None) -> int | None:
     transport = session.transport
     original = transport.baudrate
-    for baud in BAUD_SCAN:
-        transport.set_baudrate(baud)
-        session.info(f"试波特率：{baud} bps")
-        if address:
-            r = session.read_item(address, ADDRESS_ITEM, retries=0)
-        else:
-            r = session.read_address(retries=0)
-        if r.outcome in VALID_FRAME_OUTCOMES:
-            session.info(f"波特率 {baud} 收到有效应答，已切换")
-            return baud
+    try:
+        for baud in BAUD_SCAN:
+            transport.set_baudrate(baud)
+            session.info(f"试波特率：{baud} bps")
+            if address:
+                r = session.read_item(address, ADDRESS_ITEM, retries=0)
+            else:
+                r = session.read_address(retries=0)
+            if r.outcome in VALID_FRAME_OUTCOMES:
+                session.info(f"波特率 {baud} 收到有效应答，已切换")
+                return baud
+    except StopRequested:
+        transport.set_baudrate(original)
+        session.info(f"已停止试波特率，已恢复 {original}")
+        raise
     transport.set_baudrate(original)
     session.info(f"所有波特率均无有效应答，已恢复 {original}")
     return None
 
 
+def _counts(statuses: list[RowStatus]) -> tuple[int, int, int, str]:
+    passed = statuses.count(RowStatus.PASS)
+    unsupported = statuses.count(RowStatus.UNSUPPORTED)
+    failed = statuses.count(RowStatus.FAIL) + statuses.count(RowStatus.WARN)
+    return passed, unsupported, failed, f"（成功 {passed} 项 / 不支持 {unsupported} 项 / 失败 {failed} 项）"
+
+
 def run_check(session: Session, address: str | None, on_row: Callable[[CheckRow], None],
               stop_event: threading.Event) -> CheckSummary:
+    reported: set[str] = set()
+    statuses: list[RowStatus] = []
+    state = {"address": address}
+
+    def emit(row: CheckRow) -> None:
+        reported.add(row.key)
+        on_row(row)
+
+    try:
+        return _run_check(session, address, emit, stop_event, statuses, state)
+    except StopRequested:
+        # 停止可能发生在读表号、逐项读取或 1997 试探的任意时刻：未读的项一律标「未执行」
+        for item in CHECK_ITEMS:
+            if f"{item.di:08X}" not in reported:
+                on_row(_skipped(item))
+        passed, unsupported, failed, counts = _counts(statuses)
+        return CheckSummary(Verdict.STOPPED, f"已停止{counts}", passed, unsupported, failed,
+                            state["address"])
+
+
+def _run_check(session: Session, address: str | None, on_row: Callable[[CheckRow], None],
+               stop_event: threading.Event, statuses: list[RowStatus], state: dict) -> CheckSummary:
     if address is None:
         r = session.read_address()
         if r.outcome is not Outcome.OK:
@@ -157,19 +191,16 @@ def run_check(session: Session, address: str | None, on_row: Callable[[CheckRow]
                 message += (f"；1997 试探：该表应答 DL/T 645-1997（波特率 {probe.baud}）"
                             if probe.baud else "；1997 试探：无应答")
             return CheckSummary(Verdict.ADDRESS_FAILED, message, 0, 0, 0, None)
-        address = r.address
+        address = state["address"] = r.address
         on_row(_address_row(address, RowStatus.PASS))
     else:
         on_row(_address_row(address, RowStatus.INFO))
 
     results: list[ReadResult] = []
-    statuses: list[RowStatus] = []
-    stopped = False
     for idx, item in enumerate(CHECK_ITEMS):
         if stop_event.is_set():
-            stopped = True
-        skip_rest = idx == NO_REPLY_SKIP_AFTER and all(r.outcome in NO_REPLY for r in results)
-        if stopped or skip_rest:
+            raise StopRequested()
+        if idx == NO_REPLY_SKIP_AFTER and all(r.outcome in NO_REPLY for r in results):
             for rest in CHECK_ITEMS[idx:]:
                 on_row(_skipped(rest))
             break
@@ -179,16 +210,11 @@ def run_check(session: Session, address: str | None, on_row: Callable[[CheckRow]
         results.append(r)
         statuses.append(row.status)
 
-    passed = statuses.count(RowStatus.PASS)
-    unsupported = statuses.count(RowStatus.UNSUPPORTED)
-    failed = statuses.count(RowStatus.FAIL) + statuses.count(RowStatus.WARN)
-    counts = f"（成功 {passed} 项 / 不支持 {unsupported} 项 / 失败 {failed} 项）"
+    passed, unsupported, failed, counts = _counts(statuses)
 
     def summary(verdict: Verdict, message: str) -> CheckSummary:
         return CheckSummary(verdict, message, passed, unsupported, failed, address)
 
-    if stopped:
-        return summary(Verdict.STOPPED, f"已停止{counts}")
     if passed + unsupported > 0:
         return summary(Verdict.OK_2007, f"通信正常，电表支持 DL/T 645-2007{counts}")
     if results and all(r.outcome in NO_REPLY for r in results):

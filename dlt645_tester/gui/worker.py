@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import threading
+import traceback
+from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
@@ -11,7 +13,7 @@ from ..checks import CheckRow, RowStatus, run_check, scan_baud
 from ..logformat import FileLog
 from ..protocol.catalog import find_item, format_di, parse_di_text
 from ..protocol.frame import normalize_address
-from ..session import LogEntry, Outcome, Session, Settings
+from ..session import LogEntry, Outcome, Session, Settings, StopRequested
 from ..transport.base import Transport, TransportError
 from ..transport.serial_transport import SerialTransport
 from ..transport.sim_transport import SimScenario, SimTransport
@@ -42,12 +44,18 @@ class Worker(QObject):
         self.logs_dir = Path(logs_dir)
         self.sim_delay = sim_delay
         self.stop_event = threading.Event()
+        self._shutdown = False
         self._transport: Transport | None = None
         self._session: Session | None = None
         self._file_log: FileLog | None = None
 
     def stop(self) -> None:
-        """在界面线程直接调用；当前帧收完或超时后停止。"""
+        """在界面线程直接调用：正在进行的等待会在约 50ms 内中止。"""
+        self.stop_event.set()
+
+    def request_shutdown(self) -> None:
+        """关闭窗口时在界面线程直接调用：中止当前操作，并跳过所有已排队、尚未开始的操作。"""
+        self._shutdown = True
         self.stop_event.set()
 
     # --- 串口 ---
@@ -71,11 +79,17 @@ class Worker(QObject):
         try:
             transport.open()
         except TransportError as exc:
-            self.port_state.emit(False, f"无法打开串口：{exc}")
+            self.port_state.emit(False, str(exc))
+            return
+        try:
+            self._file_log = FileLog(self.logs_dir)
+        except OSError as exc:
+            transport.close()
+            self.port_state.emit(False, f"无法创建日志文件（{self.logs_dir}）：{exc}")
             return
         self._transport = transport
-        self._file_log = FileLog(self.logs_dir)
-        self._session = Session(transport, self._emit_log, Settings(timeout_s, INTER_BYTE_S, retries))
+        self._session = Session(transport, self._emit_log, Settings(timeout_s, INTER_BYTE_S, retries),
+                                self.stop_event)
         self._session.info(f"已打开 {transport.describe()}，日志文件 {self._file_log.path}")
         self.port_state.emit(True, transport.describe())
 
@@ -114,6 +128,8 @@ class Worker(QObject):
 
     # --- 操作 ---
     def _run(self, job: Callable[[], None]) -> None:
+        if self._shutdown:
+            return
         if self._session is None:
             self.finished.emit("串口未打开")
             return
@@ -122,9 +138,16 @@ class Worker(QObject):
         self.busy.emit(True)
         try:
             job()
+        except StopRequested:
+            self.finished.emit("已停止")
         except TransportError as exc:
+            self._emit_log(LogEntry(datetime.now(), "error", f"✕ 串口已断开：{exc}"))
             self._close()
             self.port_state.emit(False, f"串口已断开：{exc}")
+        except Exception as exc:  # 兜底：任何意外错误都要告诉用户，而不是让界面停在「检查中…」
+            self._emit_log(LogEntry(datetime.now(), "error", f"✕ 程序内部错误：{exc!r}",
+                                    note=traceback.format_exc()))
+            self.finished.emit(f"程序内部错误：{exc}")
         finally:
             self.busy.emit(False)
 

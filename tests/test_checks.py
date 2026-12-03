@@ -86,3 +86,29 @@ def test_scan_baud():
 def test_initial_rows():
     rows = initial_rows()
     assert len(rows) == 20 and rows[0].key == "address" and rows[-1].key == "probe1997"
+
+
+def test_stop_during_probe_returns_stopped_and_restores_baud():
+    import time
+    stop = threading.Event()
+    t = SimTransport(scenario=SimScenario.SILENT)
+    t.open()
+    s = Session(t, lambda e: None, Settings(timeout_s=0.2, inter_byte_s=0.05, retries=0), stop)
+    threading.Timer(0.7, stop.set).start()
+    t0 = time.monotonic()
+    summ = run_check(s, A, lambda r: None, stop)
+    assert summ.verdict is Verdict.STOPPED
+    assert time.monotonic() - t0 < 1.0 and t.baudrate == 2400
+
+
+def test_stop_during_scan_restores_baud():
+    import pytest
+    from dlt645_tester.session import StopRequested
+    stop = threading.Event()
+    t = SimTransport(scenario=SimScenario.SILENT)
+    t.open()
+    s = Session(t, lambda e: None, Settings(timeout_s=0.2, inter_byte_s=0.05, retries=0), stop)
+    threading.Timer(0.1, stop.set).start()
+    with pytest.raises(StopRequested):
+        scan_baud(s, A)
+    assert t.baudrate == 2400

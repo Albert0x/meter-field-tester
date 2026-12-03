@@ -36,6 +36,7 @@ BANNER_STYLES = {
 NEUTRAL = ("#ECEFF1", "#37474F")
 ERROR = ("#FFEBEE", "#B71C1C")
 RX_KINDS = {"rx", "abnormal", "echo", "error"}
+ERROR_PREFIXES = ("表号格式错误", "数据标识格式错误", "程序内部错误")
 
 
 class MainWindow(QMainWindow):
@@ -225,6 +226,13 @@ class MainWindow(QMainWindow):
                 pass
 
     def _on_check(self) -> None:
+        text = self.address_edit.text()
+        if text.strip():
+            try:
+                normalize_address(text)
+            except ValueError as exc:  # 在清空结果之前就拦下，避免横幅停在「检查中…」
+                self._set_banner(f"表号格式错误：{exc}", ERROR)
+                return
         self.data_view.reset_rows(initial_rows())
         self._set_banner("检查中…", NEUTRAL)
         self.request_check.emit(self.address_edit.text())
@@ -292,8 +300,11 @@ class MainWindow(QMainWindow):
     def _on_finished(self, result: object) -> None:
         if isinstance(result, CheckSummary):
             self._set_banner(result.message, BANNER_STYLES[result.verdict])
-        else:
-            self.statusBar().showMessage(str(result), 5000)
+            return
+        text = str(result)
+        self.statusBar().showMessage(text, 5000)
+        if text.startswith(ERROR_PREFIXES):
+            self._set_banner(text, ERROR)
 
     # --- 辅助 ---
     def _set_banner(self, text: str, colors: tuple[str, str]) -> None:
@@ -341,7 +352,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt 命名)
         self._save_settings()
-        self.worker.stop()
+        self.worker.request_shutdown()  # 直接调用：中止正在进行的等待，并跳过已排队的操作
         if self.thread.isRunning():
             QMetaObject.invokeMethod(self.worker, "close_port",
                                      Qt.ConnectionType.BlockingQueuedConnection)

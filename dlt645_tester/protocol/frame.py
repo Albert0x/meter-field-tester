@@ -14,6 +14,8 @@ __all__ = [
 PREAMBLE: bytes = b"\xFE" * 4
 WILDCARD_ADDRESS: str = "AAAAAAAAAAAA"
 MAX_DATA_LEN = 200
+# 主站方向只允许这四种读命令（设计 §2 反目标：工具中不存在任何写入/控制命令）
+ALLOWED_MASTER_CONTROLS = frozenset({0x11, 0x12, 0x13, 0x01})
 
 
 def normalize_address(text: str) -> str:
@@ -53,6 +55,8 @@ def hexs(data: bytes) -> str:
 
 
 def build_frame(address: str, control: int, data: bytes = b"", preamble: bool = True) -> bytes:
+    if not control & 0x80 and control not in ALLOWED_MASTER_CONTROLS:
+        raise ValueError(f"只允许读命令（11H/12H/13H/1997 01H），拒绝组帧控制码 {control:02X}H")
     if len(data) > MAX_DATA_LEN:
         raise ValueError(f"数据域长度不能超过 {MAX_DATA_LEN} 字节")
     body = b"\x68" + encode_address(address) + bytes([0x68, control, len(data)]) + add33(data)

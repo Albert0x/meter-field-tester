@@ -5,7 +5,8 @@ from collections import deque
 
 from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QCheckBox, QFileDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget,
+    QCheckBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton,
+    QVBoxLayout, QWidget,
 )
 
 from ..logformat import format_entry
@@ -25,6 +26,9 @@ MAX_ENTRIES = 20000
 
 
 class LogView(QWidget):
+    # 切换「详细/简洁」时只重新显示最近这么多条，避免长时间使用后切换卡顿；「保存」仍写出全部条目
+    RERENDER_LIMIT = 2000
+
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self._entries: deque[LogEntry] = deque(maxlen=MAX_ENTRIES)
@@ -84,13 +88,21 @@ class LogView(QWidget):
 
     def _rerender(self) -> None:
         self.edit.clear()
-        for entry in self._entries:
+        entries = list(self._entries)
+        if len(entries) > self.RERENDER_LIMIT:
+            hidden = len(entries) - self.RERENDER_LIMIT
+            self.edit.appendPlainText(f"…… 较早的 {hidden} 条未重新显示（点「保存」可导出全部）")
+            entries = entries[-self.RERENDER_LIMIT:]
+        for entry in entries:
             self._render(entry)
 
     def _save(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "保存日志", "dlt645-log.txt", "文本文件 (*.txt *.log)")
         if not path:
             return
-        with open(path, "w", encoding="utf-8", newline="\n") as fh:
-            for entry in self._entries:
-                fh.write("\n".join(format_entry(entry, True)) + "\n")
+        try:
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                for entry in self._entries:
+                    fh.write("\n".join(format_entry(entry, True)) + "\n")
+        except OSError as exc:
+            QMessageBox.warning(self, "保存失败", f"无法保存日志到 {path}：{exc}")

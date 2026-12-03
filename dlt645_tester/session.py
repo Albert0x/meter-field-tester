@@ -4,6 +4,7 @@ TransportError 不在这里捕获，交给调用者处理（串口被拔出等�
 """
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,14 +16,21 @@ from .protocol.catalog import DataItem, find_item, format_di
 from .protocol.codes import Version, explain_control, explain_err
 from .protocol.decode import Decoded, decode_value
 from .protocol.frame import (
-    WILDCARD_ADDRESS, Frame, ParseStatus, build_read_1997, build_read_2007,
+    MAX_DATA_LEN, PREAMBLE, WILDCARD_ADDRESS, Frame, ParseStatus, build_read_1997, build_read_2007,
     build_read_address_2007, build_read_follow_2007, decode_address, hexs, parse_frame,
 )
 from .transport.base import Transport
 
 __all__ = [
-    "Outcome", "VALID_FRAME_OUTCOMES", "HINTS", "LogEntry", "Settings", "ReadResult", "Session",
+    "StopRequested", "Outcome", "VALID_FRAME_OUTCOMES", "HINTS", "LogEntry", "Settings", "ReadResult", "Session",
 ]
+
+
+READ_SLICE_S = 0.05   # 每次读取最多等待的时间片，便于及时响应「停止」
+
+
+class StopRequested(Exception):
+    """用户按了停止（或关闭窗口），中止当前操作。"""
 
 
 class Outcome(Enum):
@@ -91,10 +99,11 @@ def _raw_decoder(payload: bytes) -> Decoded:
 
 class Session:
     def __init__(self, transport: Transport, on_log: Callable[[LogEntry], None],
-                 settings: Settings | None = None):
+                 settings: Settings | None = None, stop_event: threading.Event | None = None):
         self.transport = transport
         self.on_log = on_log
         self.settings = settings or Settings()
+        self.stop_event = stop_event or threading.Event()
 
     # --- 日志 ---
     def _log(self, kind: str, summary: str, raw: bytes = b"", segments=(), note: str = "") -> None:
@@ -112,6 +121,7 @@ class Session:
         req_segments = annotate(req_frame, version)
         result = _Exchange(Outcome.NO_RESPONSE, None, None)
         for attempt in range(retries + 1):
+            self._check_stop()
             self.transport.reset_input()
             self.transport.write(request)
             t_write = time.monotonic()
@@ -128,31 +138,36 @@ class Session:
         buf = bytearray()
         last: float | None = None
         t0 = t_write
+        hard_deadline = t0 + self._max_wait_s()
         echo_seen = False
         while True:
+            # 先解析已收到的字节（回显和应答可能在同一次读取中到达），再决定是否继续读
+            if buf:
+                parsed = parse_frame(bytes(buf))
+                if parsed.status is ParseStatus.OK:
+                    raw = bytes(buf[:parsed.consumed])
+                    if parsed.frame.raw == req_frame.raw:
+                        self._log("echo", "转换器回显（非电表应答）", raw, annotate(parsed.frame, version))
+                        echo_seen = True
+                        del buf[:parsed.consumed]
+                        t0, last = time.monotonic(), None
+                        hard_deadline = t0 + self._max_wait_s()
+                        continue
+                    elapsed = int((time.monotonic() - t_write) * 1000)
+                    return self._classify(parsed.frame, raw, req_frame, version, expect_address,
+                                          name, prefix, ok_text, elapsed)
+                if parsed.status in (ParseStatus.CHECKSUM_ERROR, ParseStatus.BAD_STRUCTURE):
+                    self._log("error", f"✕ 接收原始字节 {len(buf)} 个，无法解析：{parsed.detail}", buf)
+                    return _Exchange(Outcome.INVALID, None, None)
+            self._check_stop()
             now = time.monotonic()
             deadline = last + settings.inter_byte_s if last is not None else t0 + settings.timeout_s
-            if now >= deadline:
+            if now >= deadline or now >= hard_deadline:
                 break
-            chunk = self.transport.read(deadline - now)
+            chunk = self.transport.read(min(deadline - now, READ_SLICE_S))
             if chunk:
                 buf += chunk
                 last = time.monotonic()
-            parsed = parse_frame(bytes(buf))
-            if parsed.status is ParseStatus.OK:
-                raw = bytes(buf[:parsed.consumed])
-                if parsed.frame.raw == req_frame.raw:
-                    self._log("echo", "转换器回显（非电表应答）", raw, annotate(parsed.frame, version))
-                    echo_seen = True
-                    del buf[:parsed.consumed]
-                    t0, last = time.monotonic(), None
-                    continue
-                elapsed = int((time.monotonic() - t_write) * 1000)
-                return self._classify(parsed.frame, raw, req_frame, version, expect_address,
-                                      name, prefix, ok_text, elapsed)
-            if parsed.status in (ParseStatus.CHECKSUM_ERROR, ParseStatus.BAD_STRUCTURE):
-                self._log("error", f"✕ 接收原始字节 {len(buf)} 个，无法解析：{parsed.detail}", buf)
-                return _Exchange(Outcome.INVALID, None, None)
 
         if buf:
             parsed = parse_frame(bytes(buf))
@@ -191,8 +206,42 @@ class Session:
                 text += "（表不支持此项）"
             self._log("abnormal", head + text, raw, segments)
             return _Exchange(Outcome.ABNORMAL, frame, elapsed)
+        problem = self._content_problem(frame, req_frame, version)
+        if problem:
+            self._log("error", f"✕ {problem}", raw, segments)
+            return _Exchange(Outcome.INVALID, frame, elapsed)
         self._log("rx", head + ok_text(frame), raw, segments)
         return _Exchange(Outcome.OK, frame, elapsed)
+
+    @staticmethod
+    def _content_problem(frame: Frame, req_frame: Frame, version: Version) -> str:
+        """正常应答的内容校验：数据标识须与请求一致；读通信地址须为 6 字节 BCD。"""
+        func = req_frame.control & 0x1F
+        if version is Version.V2007 and func == 0x13:
+            address = decode_address(frame.data) if len(frame.data) == 6 else ""
+            if not address.isdigit():
+                got = hexs(frame.data) or "无数据"
+                return f"读通信地址应答应为 6 字节 BCD 地址，收到 {got}"
+            return ""
+        di_len = 4 if version is Version.V2007 else 2
+        if len(frame.data) < di_len:
+            return "应答数据过短，缺少数据标识"
+        if frame.data[:di_len] != req_frame.data[:di_len]:
+            got = format_di(int.from_bytes(frame.data[:di_len], "little"), version)
+            want = format_di(int.from_bytes(req_frame.data[:di_len], "little"), version)
+            return f"应答数据标识 {got} 与请求 {want} 不符（可能是迟到的应答或总线上其他设备在抄表）"
+        return ""
+
+    def _check_stop(self) -> None:
+        if self.stop_event.is_set():
+            self._log("info", "■ 已停止（用户操作）")
+            raise StopRequested()
+
+    def _max_wait_s(self) -> float:
+        """单次接收的总上限：超时 + 收完一帧最长数据的时间 + 一个字节间隔（防止噪声不断时无限等待）。"""
+        frame_bytes = len(PREAMBLE) + 12 + MAX_DATA_LEN
+        return (self.settings.timeout_s + frame_bytes * 11 / max(self.transport.baudrate, 1)
+                + self.settings.inter_byte_s)
 
     @staticmethod
     def _result(ex: _Exchange, decoded: Decoded | None = None, payload: bytes = b"",

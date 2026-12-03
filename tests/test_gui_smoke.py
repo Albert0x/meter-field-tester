@@ -59,3 +59,64 @@ def test_stop_button_interrupts_running_check(qapp, tmp_path):
     assert wait_until(lambda: w.banner.text() != "检查中…")
     assert w.banner.text().startswith("已停止")
     w.close()
+
+
+def _window(tmp_path):
+    w = MainWindow(tmp_path, QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat), sim_delay=0.0)
+    w.show()
+    return w
+
+
+def test_invalid_address_shows_error_banner(qapp, tmp_path):
+    w = _window(tmp_path)
+    w.port_combo.setCurrentIndex(w.port_combo.findData("SIM:THREE_PHASE_2007"))
+    w.open_button.click()
+    assert wait_until(lambda: w.port_open)
+    w.address_edit.setText("1234567890123")
+    w.check_button.click()
+    assert w.banner.text().startswith("表号格式错误")
+    w.close()
+
+
+def test_close_during_check_is_fast(qapp, tmp_path):
+    import time
+    w = _window(tmp_path)
+    w.timeout_spin.setValue(3000)
+    w.port_combo.setCurrentIndex(w.port_combo.findData("SIM:SILENT"))
+    w.open_button.click()
+    assert wait_until(lambda: w.port_open)
+    w.address_edit.setText("000012345678")
+    w.check_button.click()
+    assert wait_until(lambda: w.stop_button.isEnabled())
+    QTest.qWait(200)
+    t0 = time.monotonic()
+    w.close()
+    assert time.monotonic() - t0 < 1.0
+
+
+def _entry(i):
+    from datetime import datetime
+    from dlt645_tester.session import LogEntry
+    return LogEntry(datetime.now(), "info", f"entry-{i:03d}")
+
+
+def test_detail_toggle_rerenders_only_recent_entries(qapp):
+    from dlt645_tester.gui.log_view import LogView
+    view = LogView()
+    view.RERENDER_LIMIT = 10
+    for i in range(30):
+        view.append(_entry(i))
+    view.detail_box.setChecked(False)
+    assert "entry-029" in view.text() and "entry-000" not in view.text()
+
+
+def test_save_failure_shows_warning(qapp, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    from dlt645_tester.gui.log_view import LogView
+    warnings = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(tmp_path), "")))
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: warnings.append(a)))
+    view = LogView()
+    view.append(_entry(1))
+    view.save_button.click()
+    assert warnings

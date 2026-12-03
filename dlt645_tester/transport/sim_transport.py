@@ -67,8 +67,11 @@ class SimTransport(Transport):
                  address: str = "000012345678", meter_baud: int | None = None,
                  baudrate: int = 2400, echo: bool = False, garble: bool = False,
                  chunk_size: int = 0, delay: float = 0.0,
-                 fail_after_writes: int | None = None, reply_address: str | None = None):
+                 fail_after_writes: int | None = None, reply_address: str | None = None,
+                 reply_di: int | None = None, address_reply_data: bytes | None = None):
         self.scenario = scenario
+        self.reply_di = reply_di                      # 测试用：不论请求什么，都按这个数据标识应答
+        self.address_reply_data = address_reply_data  # 测试用：读通信地址应答的数据域
         self.address = address
         self.meter_baud = meter_baud or (1200 if scenario is SimScenario.METER_1997 else 2400)
         self._baudrate = baudrate
@@ -100,7 +103,7 @@ class SimTransport(Transport):
             raise TransportError("串口未打开")
         if self.fail_after_writes is not None and self._writes >= self.fail_after_writes:
             self._open = False
-            raise TransportError("串口已断开或无法访问：模拟断开")
+            raise TransportError("模拟断开")
         self._writes += 1
         queued = bytes(data) if self.echo else b""
         if self._baudrate == self.meter_baud:
@@ -179,12 +182,15 @@ class SimTransport(Transport):
             if frame.address != WILDCARD_ADDRESS:
                 return b""
             addr = self.reply_address or self.address
-            return build_frame(addr, 0x93, encode_address(self.address))
+            data = encode_address(self.address) if self.address_reply_data is None else self.address_reply_data
+            return build_frame(addr, 0x93, data)
         addr = self._responder(frame.address, allow_wildcard=False)
         if addr is None:
             return b""
         if control == 0x11 and len(frame.data) >= 4:
             di_bytes = frame.data[:4]
+            if self.reply_di is not None:
+                di_bytes = self.reply_di.to_bytes(4, "little")
             di = int.from_bytes(di_bytes, "little")
             single = self.scenario is SimScenario.SINGLE_PHASE_2007
             if single and (di in SINGLE_PHASE_UNSUPPORTED or di in BLOCK_DIS):

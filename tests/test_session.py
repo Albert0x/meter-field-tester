@@ -92,3 +92,57 @@ def test_transport_error_propagates():
     s, _ = mk(fail_after_writes=0)
     with pytest.raises(TransportError):
         s.read_item(A, find_item(0x02010100))
+
+
+def test_reply_with_other_di_is_rejected():
+    s, logs = mk(reply_di=0x02010100)
+    r = s.read_item(A, find_item(0x02010200))
+    assert r.outcome is Outcome.INVALID and r.decoded is None
+    assert any("应答数据标识 02 01 01 00 与请求 02 01 02 00 不符" in e.summary for e in logs)
+
+
+def test_echo_and_reply_in_one_read_does_not_wait_for_timeout():
+    import time
+    t = SimTransport(echo=True)
+    t.open()
+    s = Session(t, lambda e: None, Settings(timeout_s=1.0, inter_byte_s=0.5, retries=0))
+    t0 = time.monotonic()
+    r = s.read_item(A, find_item(0x02010100))
+    assert r.outcome is Outcome.OK and time.monotonic() - t0 < 0.3 and r.elapsed_ms < 300
+
+
+def test_read_address_rejects_bad_length_and_non_bcd():
+    for data in (b"", b"\x78\x56\x34", bytes.fromhex("7856341200AB")):
+        s, _ = mk(address_reply_data=data)
+        r = s.read_address()
+        assert r.outcome is Outcome.INVALID, data.hex()
+
+
+def test_stop_event_aborts_waiting_quickly():
+    import threading, time
+    from dlt645_tester.session import StopRequested
+    t = SimTransport(scenario=SimScenario.SILENT)
+    t.open()
+    stop = threading.Event()
+    s = Session(t, lambda e: None, Settings(timeout_s=2.0, inter_byte_s=0.5, retries=1), stop)
+    threading.Timer(0.1, stop.set).start()
+    t0 = time.monotonic()
+    with pytest.raises(StopRequested):
+        s.read_item(A, find_item(0x02010100))
+    assert time.monotonic() - t0 < 0.5
+
+
+def test_receive_has_overall_cap_when_noise_never_stops():
+    import time
+
+    class Noisy(SimTransport):
+        def read(self, timeout):
+            time.sleep(0.01)
+            return b"\x00"
+
+    t = Noisy()
+    t.open()
+    s = Session(t, lambda e: None, Settings(timeout_s=0.1, inter_byte_s=0.05, retries=0))
+    t0 = time.monotonic()
+    assert s.read_item(A, find_item(0x02010100)).outcome is Outcome.INVALID
+    assert time.monotonic() - t0 < 2.0

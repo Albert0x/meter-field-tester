@@ -1,6 +1,8 @@
 """pyserial 串口实现：8 数据位、偶校验、1 停止位。"""
 from __future__ import annotations
 
+import time
+
 import serial
 from serial.tools import list_ports as _list_ports
 
@@ -14,8 +16,13 @@ def list_ports() -> list[tuple[str, str]]:
     return [(p.device, f"{p.device} - {p.description}") for p in ports]
 
 
+# 固定的短读超时，只在打开时设置一次。pyserial 在 Windows 上每次改 timeout 都会重新配置整个端口
+# （SetCommTimeouts + SetCommState），在 USB 转换器上可能干扰正在到达的字节，所以等待循环放在 Python 里做。
+READ_SLICE_S = 0.05
+
+
 def _error(exc: Exception) -> TransportError:
-    return TransportError(f"串口已断开或无法访问：{exc}")
+    return TransportError(f"串口读写失败，可能已拔出（{exc}）")
 
 
 class SerialTransport(Transport):
@@ -32,11 +39,12 @@ class SerialTransport(Transport):
                 bytesize=serial.EIGHTBITS,
                 parity=serial.PARITY_EVEN,
                 stopbits=serial.STOPBITS_ONE,
-                timeout=0,
+                timeout=READ_SLICE_S,
             )
         except (serial.SerialException, OSError, ValueError) as exc:
             self._serial = None
-            raise _error(exc) from exc
+            raise TransportError(
+                f"无法打开 {self._port}：串口不存在或被其他程序占用（{exc}）") from exc
 
     def close(self) -> None:
         if self._serial is not None:
@@ -65,11 +73,14 @@ class SerialTransport(Transport):
 
     def read(self, timeout: float) -> bytes:
         ser = self._require()
+        deadline = time.monotonic() + max(timeout, 0)
         try:
-            ser.timeout = max(timeout, 0)
-            first = ser.read(1)
-            if not first:
-                return b""
+            while True:
+                first = ser.read(1)          # 每次最多阻塞 READ_SLICE_S
+                if first:
+                    break
+                if time.monotonic() >= deadline:
+                    return b""
             waiting = ser.in_waiting
             return first + (ser.read(waiting) if waiting else b"")
         except (serial.SerialException, OSError) as exc:

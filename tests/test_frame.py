@@ -79,3 +79,10 @@ def test_parse_bad_structure():
 def test_parse_no_frame():
     r = parse_frame(b"\x12\x34\x56")
     assert r.status is ParseStatus.NO_FRAME and r.detail == "未找到帧起始符 68"
+
+
+def test_build_frame_rejects_master_commands_other_than_reads():
+    for control in (0x14, 0x15, 0x08, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x04):
+        with pytest.raises(ValueError, match="只允许读命令"):
+            build_frame(A, control, b"\x00")
+    build_frame(A, 0x91, b"\x00")  # 从站方向（模拟电表应答）不受限制
