@@ -117,8 +117,9 @@ class Worker(QObject):
         if self._session is None:
             self.finished.emit("串口未打开")
             return
-        self.busy.emit(True)
+        # 先清除停止标志再通知界面「忙」：界面收到「忙」后才启用停止按钮，此后的点击不会被清掉
         self.stop_event.clear()
+        self.busy.emit(True)
         try:
             job()
         except TransportError as exc:

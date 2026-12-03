@@ -34,6 +34,15 @@ def test_disconnect_mid_check(tmp_path):
     assert ok is False and msg.startswith("串口已断开")
 
 
+def test_stop_pressed_as_soon_as_busy_is_honored(tmp_path):
+    w = Worker(tmp_path, sim_delay=0.0)
+    got = collect(w)
+    w.open_port("SIM:THREE_PHASE_2007", 2400, 0.05, 0)
+    w.busy.connect(lambda busy: busy and w.stop())
+    w.run_check("000012345678")
+    assert got["finished"][-1].verdict is Verdict.STOPPED
+
+
 def test_bad_address_text(tmp_path):
     w = Worker(tmp_path, sim_delay=0.0)
     got = collect(w)

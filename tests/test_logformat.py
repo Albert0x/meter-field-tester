@@ -20,6 +20,15 @@ def test_detailed():
     assert len(lines) == 11
 
 
+def test_long_segment_does_not_push_alignment():
+    from dlt645_tester.protocol.annotate import Segment
+    long_seg = Segment(bytes(16), "数据片段")
+    e = LogEntry(T, "rx", "x", b"\x68", (Segment(b"\x68", "帧起始"), long_seg, Segment(b"\x16", "帧结束")))
+    lines = format_entry(e)
+    assert lines[2] == "  ├ " + "68".ljust(25) + "帧起始"
+    assert lines[3] == "  ├ " + " ".join(["00"] * 16) + "  数据片段"
+
+
 def test_compact():
     assert len(format_entry(E, detailed=False)) == 2
 

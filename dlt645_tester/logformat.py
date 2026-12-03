@@ -9,6 +9,8 @@ from .session import LogEntry
 
 __all__ = ["format_entry", "FileLog"]
 
+ALIGN_MAX = len(hexs(bytes(8)))
+
 
 def format_entry(entry: LogEntry, detailed: bool = True) -> list[str]:
     t = entry.time
@@ -18,11 +20,14 @@ def format_entry(entry: LogEntry, detailed: bool = True) -> list[str]:
     if not detailed:
         return lines
     if entry.segments:
-        width = max(len(hexs(s.raw)) for s in entry.segments) + 2
+        # 对齐宽度最多按 8 字节（23 个字符）计；更长的片段不参与对齐，避免把含义列推得很远
+        align = min(max(len(hexs(s.raw)) for s in entry.segments), ALIGN_MAX)
         last = len(entry.segments) - 1
         for i, seg in enumerate(entry.segments):
             branch = "└" if i == last else "├"
-            lines.append(f"  {branch} " + hexs(seg.raw).ljust(width) + seg.meaning)
+            text = hexs(seg.raw)
+            column = text.ljust(align + 2) if len(text) <= align else text + "  "
+            lines.append(f"  {branch} " + column + seg.meaning)
     if entry.note:
         lines.append("  " + entry.note)
     return lines
