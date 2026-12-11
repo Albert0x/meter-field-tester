@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 计划中的 10 个任务**全部实现并已提交**（`main` 分支），最后一次提交 `fix: 处理整体审阅发现的问题` 修完了整体审阅的问题。工作区干净。
 - `python -m pytest -q`：**113 个测试全部通过**（约 19 秒）。
 - 计划文档里的 `- [ ]` 复选框**没有勾选更新**，不能拿它判断进度；以 git 历史为准。
-- **待完成：真表现场验证。** 实现者没有硬件；按计划由用户接真实电表跑"一键检查"并把 `logs/` 下的日志发回核对（重点核对 1997 试探和转换器回显处理）。目前 `logs/` 里只有一次真机记录（COM7、2400 8E1、重试 3）：通配地址读通信地址（13H）连续 4 次超时，未收到任何字节，原因尚未查明。注意规格书规定 13H 出错时电表不应答，所以这不一定是线路问题。
+- **待完成：真表现场验证。** 使用实际电表运行「一键检查」，重点核对 1997 试探和转换器回显。通配读通信地址（13H）超时时，同时检查表号和串口参数。规格书规定设备处理 13H 出错时可以不应答。
 - 不在本期范围：TCP 连接（只预留了 Transport 接口）、PyInstaller 打包成 exe、批量检查多块表、计量接线分析、1997 协议数据读取（只做"识别试探"）。
 
 ## 常用命令
@@ -29,7 +29,7 @@ uv run python -m dlt645_tester              # 启动界面（或双击 run.bat�
 uv run pytest -q                            # 全部测试
 uv run pytest tests/test_session.py -v      # 单个文件
 uv run pytest -k echo -v                    # 按名称筛选
-build_exe.bat                               # 打包单文件 exe → dist/电表调试工具.exe
+build_exe.bat                               # 构建 Windows 目录版 → dist/电表调试工具/
 ```
 
 没有配置 lint 或格式化工具。界面测试由 [tests/conftest.py](tests/conftest.py) 设置 `QT_QPA_PLATFORM=offscreen` 无头运行，`qapp` fixture 提供 QApplication。不接硬件时，在串口下拉框选"模拟电表（演示）"中的任一情形即可演示全部功能（645 四种情形 + Modbus RTU 站号 1、9600 8N1）。界面测试点击按钮前要等按钮可用（`busy(False)` 晚于结果行到达界面）。

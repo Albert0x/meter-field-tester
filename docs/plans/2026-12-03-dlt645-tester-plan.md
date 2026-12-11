@@ -10,7 +10,7 @@
 
 **Spec:** `dlt645-tester/docs/specs/2026-12-03-dlt645-tester-design.md`（下文"设计 §x"）。规格书原文：`DLT 645-2007 多功能电能表通信协议.pdf`。
 
-**工作目录：** 所有路径相对 `c:\Users\zlee\Desktop\aaaaaa\dlt645-tester\`；所有命令在该目录下执行。
+所有路径均相对于本仓库根目录，命令也在仓库根目录执行。
 
 ## Global Constraints
 

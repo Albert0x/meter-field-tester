@@ -1,11 +1,11 @@
 """把按模板读取的结果导出为 EdgeLink Studio 可导入的点表（.xls）。
 
-格式依据：圣晖/超颖现场 EdgeLink 导出文件（9 份）逐列比对得出——
+格式依据：EdgeLink 导出样例逐列比对得出。
 - 每个设备一个工作表，表名 = 设备名；点名 = "设备名:点名"；另带空的 User Tag / Calc Tag / Stats Tag 表。
 - 645：address 写成 "00.01.00.00" 式 DI，length = 字节数×8，conversionType 130，template 0。
 - Modbus：address 写 6 位习惯编号（03H→4xxxxx、04H→3xxxxx，= 0 基地址 + 1），template 1；
   conversionType 21=无符号 22=有符号 25=32 位浮点，length 16/32。
-- Scale.scale = 解码倍率 × CT/PT 建议倍率（圣晖林洋A：E 0.01×120 = 1.2）。
+- Scale.scale = 解码倍率 × CT/PT 建议倍率。
 点名按 ECOWatch 电表 16 点规范：Ua→UL1、Uab→UL12、Ia→IL1、PF→PFT、PFa→PFL1，E/P/F 不变。
 """
 from __future__ import annotations

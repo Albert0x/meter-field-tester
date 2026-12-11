@@ -11,7 +11,7 @@ Windows 桌面工具，通过 USB 转 RS-485 连接电表，用于检查通讯�
 
 ## 下载与运行
 
-从 [GitHub Releases](https://github.com/Albert0x/meter-field-tester/releases/latest) 下载 Windows 单文件 EXE，放到可写目录后双击运行。使用 EXE 无需安装 Python。仓库当前为私有，下载需要登录有权限的 GitHub 账号。
+GitHub 当前提供源码下载。Windows 预编译附件正在更新，现阶段请按下方「从源码运行」启动。 [查看发布记录](https://github.com/Albert0x/meter-field-tester/releases)
 
 ### 不接电表，先用模拟模式
 
@@ -50,4 +50,4 @@ uv run pytest -q
 .\build_exe.bat
 ```
 
-测试使用模拟电表与无界面 Qt，无需连接串口。打包产物位于 `dist/电表调试工具.exe`。
+测试使用模拟电表与无界面 Qt，无需连接串口。打包产物位于 `dist/电表调试工具/`，本地试运行时保留整个目录。公开分发前需补齐第三方许可和对应源码信息。 [Windows 分发说明](docs/windows-distribution.md)
