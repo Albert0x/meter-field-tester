@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QMetaObject, QSettings, Qt, QThread, Signal
+from PySide6.QtCore import QMetaObject, QSettings, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QRegularExpressionValidator
 from PySide6.QtCore import QRegularExpression
 from PySide6.QtWidgets import (
@@ -36,6 +36,7 @@ BANNER_STYLES = {
 NEUTRAL = ("#ECEFF1", "#37474F")
 ERROR = ("#FFEBEE", "#B71C1C")
 RX_KINDS = {"rx", "abnormal", "echo", "error"}
+PORT_POLL_MS = 1500  # 串口关闭时自动扫描串口列表的间隔（插拔 USB 转 485 后无需手点「刷新」）
 ERROR_PREFIXES = ("表号格式错误", "数据标识格式错误", "程序内部错误")
 
 
@@ -58,6 +59,7 @@ class MainWindow(QMainWindow):
         self._sent = 0
         self._received = 0
         self._port_desc = "未打开"
+        self._real_ports: tuple[tuple[str, str], ...] | None = None  # 上次扫描到的真实串口
 
         self.setWindowTitle(TITLE)
         self.resize(1280, 800)
@@ -74,6 +76,10 @@ class MainWindow(QMainWindow):
         self._set_banner("就绪：选择串口（或模拟电表）后点「打开串口」", NEUTRAL)
         self._update_enabled()
         self._update_status()
+
+        self._port_timer = QTimer(self)
+        self._port_timer.timeout.connect(self._poll_ports)
+        self._port_timer.start(PORT_POLL_MS)
 
     # --- 界面 ---
     def _build_ui(self) -> None:
@@ -196,15 +202,36 @@ class MainWindow(QMainWindow):
 
     # --- 槽 ---
     def _refresh_ports(self) -> None:
+        """重建串口列表。保留当前选择；新插入真实串口且当前选的是模拟电表或为空时，自动切到新串口。"""
+        real = tuple(list_ports())
+        if real == self._real_ports:
+            return  # 列表没变就不重建，避免打断用户的选择
+        previous = {device for device, _ in self._real_ports or ()}
+        arrived = [device for device, _ in real if device not in previous]
         current = self.port_combo.currentData()
+        self._real_ports = real
+
+        self.port_combo.blockSignals(True)
         self.port_combo.clear()
-        for device, description in list_ports():
+        for device, description in real:
             self.port_combo.addItem(description, device)
         for scenario in SimScenario:
             self.port_combo.addItem(f"模拟电表（演示）- {scenario.value}", f"{SIM_PREFIX}{scenario.name}")
-        index = self.port_combo.findData(current)
-        if index >= 0:
-            self.port_combo.setCurrentIndex(index)
+        self.port_combo.blockSignals(False)
+
+        is_sim_or_empty = not current or str(current).startswith(SIM_PREFIX)
+        if arrived and is_sim_or_empty:
+            target = arrived[0]
+        else:
+            target = current
+        index = self.port_combo.findData(target)
+        self.port_combo.setCurrentIndex(index if index >= 0 else 0)  # 原串口被拔掉时回到第一项
+
+    def _poll_ports(self) -> None:
+        # 只在串口关闭、空闲、下拉框未展开时扫描
+        if self.port_open or self._busy or self.port_combo.view().isVisible():
+            return
+        self._refresh_ports()
 
     def _on_open_clicked(self) -> None:
         if self.port_open:
@@ -333,8 +360,10 @@ class MainWindow(QMainWindow):
 
     def _load_settings(self) -> None:
         s = self.settings
-        index = self.port_combo.findData(s.value("port", ""))
-        if index >= 0:
+        saved = str(s.value("port", ""))
+        index = self.port_combo.findData(saved)
+        # 不恢复模拟电表：避免上次演示后，现场接真表时仍停在模拟电表上
+        if index >= 0 and not saved.startswith(SIM_PREFIX):
             self.port_combo.setCurrentIndex(index)
         self.baud_combo.setCurrentText(str(s.value("baud", "2400")))
         self.timeout_spin.setValue(int(s.value("timeout_ms", 1000)))

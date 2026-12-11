@@ -120,3 +120,67 @@ def test_save_failure_shows_warning(qapp, tmp_path, monkeypatch):
     view.append(_entry(1))
     view.save_button.click()
     assert warnings
+
+
+def _fake_ports(monkeypatch, ports):
+    import dlt645_tester.gui.main_window as mw
+    monkeypatch.setattr(mw, "list_ports", lambda: list(ports))
+
+
+def test_startup_does_not_restore_simulator_port(qapp, tmp_path, monkeypatch):
+    ports = [("COM3", "USB-SERIAL CH340 (COM3)")]
+    _fake_ports(monkeypatch, ports)
+    s = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    s.setValue("port", "SIM:THREE_PHASE_2007")
+    w = MainWindow(tmp_path, s, sim_delay=0.0)
+    assert w.port_combo.currentData() == "COM3"
+    w.close()
+
+
+def test_startup_restores_saved_real_port(qapp, tmp_path, monkeypatch):
+    _fake_ports(monkeypatch, [("COM3", "COM3"), ("COM5", "COM5")])
+    s = QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat)
+    s.setValue("port", "COM5")
+    w = MainWindow(tmp_path, s, sim_delay=0.0)
+    assert w.port_combo.currentData() == "COM5"
+    w.close()
+
+
+def test_plugged_in_port_replaces_simulator_selection(qapp, tmp_path, monkeypatch):
+    ports = []
+    _fake_ports(monkeypatch, ports)
+    w = MainWindow(tmp_path, QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat), sim_delay=0.0)
+    assert str(w.port_combo.currentData()).startswith("SIM:")
+    ports.append(("COM3", "USB-SERIAL CH340 (COM3)"))
+    w._poll_ports()
+    assert w.port_combo.currentData() == "COM3"
+    # 拔掉后回到第一项（模拟电表），不报错
+    ports.clear()
+    w._poll_ports()
+    assert str(w.port_combo.currentData()).startswith("SIM:")
+    w.close()
+
+
+def test_new_port_keeps_existing_real_selection(qapp, tmp_path, monkeypatch):
+    ports = [("COM3", "COM3")]
+    _fake_ports(monkeypatch, ports)
+    w = MainWindow(tmp_path, QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat), sim_delay=0.0)
+    assert w.port_combo.currentData() == "COM3"
+    ports.append(("COM9", "COM9"))
+    w._poll_ports()
+    assert w.port_combo.currentData() == "COM3"
+    w.close()
+
+
+def test_poll_skipped_while_port_open(qapp, tmp_path, monkeypatch):
+    ports = []
+    _fake_ports(monkeypatch, ports)
+    w = MainWindow(tmp_path, QSettings(str(tmp_path / "s.ini"), QSettings.Format.IniFormat), sim_delay=0.0)
+    w.show()
+    w.port_combo.setCurrentIndex(w.port_combo.findData("SIM:THREE_PHASE_2007"))
+    w.open_button.click()
+    assert wait_until(lambda: w.port_open)
+    ports.append(("COM3", "COM3"))
+    w._poll_ports()
+    assert w.port_combo.currentData() == "SIM:THREE_PHASE_2007"
+    w.close()
