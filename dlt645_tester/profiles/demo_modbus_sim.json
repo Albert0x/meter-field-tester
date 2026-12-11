@@ -1,0 +1,24 @@
+{
+  "name": "演示：模拟 Modbus 电表（非真实品牌）",
+  "protocol": "modbus",
+  "baud": 9600,
+  "format": "8N1",
+  "verified": false,
+  "note": "只对应程序内置的模拟 Modbus 电表，用于演示模板读取和导出流程。真实电表请按说明书另建模板。",
+  "ratio": {
+    "pt": {"func": 3, "address": 256, "dtype": "u16"},
+    "ct": {"func": 3, "address": 257, "dtype": "u16"}
+  },
+  "points": [
+    {"tag": "Ua", "func": 3, "address": 0,  "dtype": "f32", "order": "ABCD", "unit": "V",   "side": "secondary"},
+    {"tag": "Ub", "func": 3, "address": 2,  "dtype": "f32", "order": "ABCD", "unit": "V",   "side": "secondary"},
+    {"tag": "Uc", "func": 3, "address": 4,  "dtype": "f32", "order": "ABCD", "unit": "V",   "side": "secondary"},
+    {"tag": "Ia", "func": 3, "address": 6,  "dtype": "f32", "order": "ABCD", "unit": "A",   "side": "secondary"},
+    {"tag": "Ib", "func": 3, "address": 8,  "dtype": "f32", "order": "ABCD", "unit": "A",   "side": "secondary"},
+    {"tag": "Ic", "func": 3, "address": 10, "dtype": "f32", "order": "ABCD", "unit": "A",   "side": "secondary"},
+    {"tag": "P",  "func": 3, "address": 12, "dtype": "f32", "order": "ABCD", "unit": "kW",  "side": "secondary"},
+    {"tag": "PF", "func": 3, "address": 14, "dtype": "f32", "order": "ABCD", "unit": "",    "side": "secondary"},
+    {"tag": "F",  "func": 3, "address": 16, "dtype": "f32", "order": "ABCD", "unit": "Hz",  "side": "secondary"},
+    {"tag": "E",  "func": 3, "address": 18, "dtype": "f32", "order": "ABCD", "unit": "kWh", "side": "primary"}
+  ]
+}

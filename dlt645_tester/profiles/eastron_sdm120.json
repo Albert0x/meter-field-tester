@@ -1,0 +1,18 @@
+{
+  "name": "Eastron SDM120 单相电表（直通）",
+  "protocol": "modbus",
+  "baud": 2400,
+  "format": "8N1",
+  "verified": false,
+  "note": "来源：Eastron《SDM120Modbus Smart Meter Modbus Protocol Implementation V2.4》Register Map（厂家文档，取自 Eastron Europe 经销商 Fastron 存储 https://res.cloudinary.com/fastron-electronics/image/upload/v1625456706/Eastron%20Europe/SDM120-MODBUS_Protocol.pdf ）。说明书给 3xxxx 参考号和十六进制起始地址，本模板用十六进制列（=参考号-30001）。功能码 04，IEEE754 float，高寄存器在前（说明书例：43 66 33 34 = 230.2V），必须成对读。单相表：电压/电流记在 Ua/Ia。E 为 Import active energy（30073）。原始单位 W/VA/VAr，已换成 kW/kVA/kvar。出厂：2400 baud、无校验 1 停止位、站号 1（说明书 40029/40019/40021）。直通式无 CT/PT 变比，读数即实际值，标 primary；互感器型 SDM120CT 协议另有文档，勿套用。",
+  "points": [
+    {"tag": "E", "func": 4, "address": 72, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kWh", "side": "primary"},
+    {"tag": "P", "func": 4, "address": 12, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "kW", "side": "primary"},
+    {"tag": "S", "func": 4, "address": 18, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "kVA", "side": "primary"},
+    {"tag": "Q", "func": 4, "address": 24, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "kvar", "side": "primary"},
+    {"tag": "Ua", "func": 4, "address": 0, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "primary"},
+    {"tag": "Ia", "func": 4, "address": 6, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "A", "side": "primary"},
+    {"tag": "PF", "func": 4, "address": 30, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "", "side": "primary"},
+    {"tag": "F", "func": 4, "address": 70, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "Hz", "side": "primary"}
+  ]
+}

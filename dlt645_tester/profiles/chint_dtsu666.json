@@ -1,0 +1,49 @@
+{
+  "name": "正泰 DTSU666 三相电表",
+  "protocol": "modbus",
+  "baud": 9600,
+  "format": "8N1",
+  "verified": false,
+  "note": "来源：正泰仪器仪表《DTSU666 Three-phase Smart Meter User Manual》ZTY0.464.1541（2022-11）表11 ModBus protocol address table，PDF 见 https://www.deyeinverter.com/deyeinverter/2023/10/13/chint-threephasemeter-dtssu666-y0.464.1541.pdf ；交叉核对 ZTY0.464.1002（2019-06，V1.5）表10 https://au.deyeinverter.com/deyeinverter/2022/06/10/chintthreephase-instructionmanual-dt(s)su666-y0.464.1002v1.5190617.pdf 。说明书地址为十六进制协议地址（如 2000H），本模板已换算为十进制（2000H=8192）。读 03H，全部为 IEEE754 float，默认 ABCD（寄存器 000CH 可改字节序）。说明书单位写法：电压 ×0.1V、电流 ×0.001A、功率 ×0.1W/var、PF ×0.001、频率 ×0.01Hz，即 float 读数还要乘这些系数；电能 101EH 为 kWh。1002 版明确 2000H 段为二次侧数据、101EH 段为二次侧电能；1541 版注 2 说一次侧数据在另外的地址（需向厂家索取完整协议），故全部标 secondary。变比：0006H IrAt（电流变比）、0007H UrAt（电压变比×0.1，PT=1 时读 10）。无视在功率。出厂通讯：1541 版（2022）为 Modbus 9600 n.1 地址 1；1002 版（2019）出厂为 DL/T645-2007 2400 E.1、Modbus 是定制参数——老表可能要先在表上把协议切到 Modbus。三相三线（DSSU666）下相电压/分相功率/分相 PF 无效。",
+  "ratio": {
+    "ct": {
+      "func": 3,
+      "address": 6,
+      "dtype": "u16",
+      "order": "ABCD",
+      "scale": 1
+    },
+    "pt": {
+      "func": 3,
+      "address": 7,
+      "dtype": "u16",
+      "order": "ABCD",
+      "scale": 0.1
+    }
+  },
+  "points": [
+    {"tag": "E", "func": 3, "address": 4126, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kWh", "side": "secondary"},
+    {"tag": "P", "func": 3, "address": 8210, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kW", "side": "secondary"},
+    {"tag": "Pa", "func": 3, "address": 8212, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kW", "side": "secondary"},
+    {"tag": "Pb", "func": 3, "address": 8214, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kW", "side": "secondary"},
+    {"tag": "Pc", "func": 3, "address": 8216, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kW", "side": "secondary"},
+    {"tag": "Q", "func": 3, "address": 8218, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kvar", "side": "secondary"},
+    {"tag": "Qa", "func": 3, "address": 8220, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kvar", "side": "secondary"},
+    {"tag": "Qb", "func": 3, "address": 8222, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kvar", "side": "secondary"},
+    {"tag": "Qc", "func": 3, "address": 8224, "dtype": "f32", "order": "ABCD", "scale": 0.0001, "unit": "kvar", "side": "secondary"},
+    {"tag": "Uab", "func": 3, "address": 8192, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Ubc", "func": 3, "address": 8194, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Uca", "func": 3, "address": 8196, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Ua", "func": 3, "address": 8198, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Ub", "func": 3, "address": 8200, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Uc", "func": 3, "address": 8202, "dtype": "f32", "order": "ABCD", "scale": 0.1, "unit": "V", "side": "secondary"},
+    {"tag": "Ia", "func": 3, "address": 8204, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "A", "side": "secondary"},
+    {"tag": "Ib", "func": 3, "address": 8206, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "A", "side": "secondary"},
+    {"tag": "Ic", "func": 3, "address": 8208, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "A", "side": "secondary"},
+    {"tag": "PF", "func": 3, "address": 8234, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "", "side": "secondary"},
+    {"tag": "PFa", "func": 3, "address": 8236, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "", "side": "secondary"},
+    {"tag": "PFb", "func": 3, "address": 8238, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "", "side": "secondary"},
+    {"tag": "PFc", "func": 3, "address": 8240, "dtype": "f32", "order": "ABCD", "scale": 0.001, "unit": "", "side": "secondary"},
+    {"tag": "F", "func": 3, "address": 8260, "dtype": "f32", "order": "ABCD", "scale": 0.01, "unit": "Hz", "side": "secondary"}
+  ]
+}

@@ -146,3 +146,15 @@ def test_receive_has_overall_cap_when_noise_never_stops():
     t0 = time.monotonic()
     assert s.read_item(A, find_item(0x02010100)).outcome is Outcome.INVALID
     assert time.monotonic() - t0 < 2.0
+
+
+def test_slow_logging_does_not_cause_false_timeout_645():
+    """发送后的日志处理比应答超时还慢时，已到达的应答仍要被读到（曾误报超时）。"""
+    import time
+    from dlt645_tester.protocol.catalog import CHECK_ITEMS
+    from dlt645_tester.session import Session, Settings, Outcome
+    from dlt645_tester.transport.sim_transport import SimTransport
+    t = SimTransport()
+    t.open()
+    s = Session(t, lambda e: time.sleep(0.05), Settings(timeout_s=0.01, inter_byte_s=0.05, retries=0))
+    assert s.read_item("000012345678", CHECK_ITEMS[3]).outcome is Outcome.OK

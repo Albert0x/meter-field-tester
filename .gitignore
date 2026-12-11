@@ -2,3 +2,7 @@ logs/
 __pycache__/
 .pytest_cache/
 .superpowers/
+.venv/
+build/
+dist/
+*.spec

@@ -1,0 +1,38 @@
+{
+  "name": "DL/T 645-2007 通用三相四线表",
+  "protocol": "645",
+  "baud": 2400,
+  "format": "8E1",
+  "verified": false,
+  "note": "数据标识取自 DL/T 645-2007 附录 A。E 取正向有功总电能（00 01 00 00）。645 无线电压数据标识，Uab/Ubc/Uca 不可读；三相三线表的 A 相电压位置实为 Uab、C 相为 Ucb（规格书附录 A 注 1）。各表一次/二次值不统一，side 一律标 unknown，须对照液晶屏核对。",
+  "ratio": {
+    "ct": {"di": "04000306"},
+    "pt": {"di": "04000307"}
+  },
+  "points": [
+    {"tag": "E",   "di": "00010000", "side": "unknown"},
+    {"tag": "P",   "di": "02030000", "side": "unknown"},
+    {"tag": "Pa",  "di": "02030100", "side": "unknown"},
+    {"tag": "Pb",  "di": "02030200", "side": "unknown"},
+    {"tag": "Pc",  "di": "02030300", "side": "unknown"},
+    {"tag": "Ua",  "di": "02010100", "side": "unknown"},
+    {"tag": "Ub",  "di": "02010200", "side": "unknown"},
+    {"tag": "Uc",  "di": "02010300", "side": "unknown"},
+    {"tag": "Ia",  "di": "02020100", "side": "unknown"},
+    {"tag": "Ib",  "di": "02020200", "side": "unknown"},
+    {"tag": "Ic",  "di": "02020300", "side": "unknown"},
+    {"tag": "Q",   "di": "02040000", "side": "unknown"},
+    {"tag": "Qa",  "di": "02040100", "side": "unknown"},
+    {"tag": "Qb",  "di": "02040200", "side": "unknown"},
+    {"tag": "Qc",  "di": "02040300", "side": "unknown"},
+    {"tag": "S",   "di": "02050000", "side": "unknown"},
+    {"tag": "Sa",  "di": "02050100", "side": "unknown"},
+    {"tag": "Sb",  "di": "02050200", "side": "unknown"},
+    {"tag": "Sc",  "di": "02050300", "side": "unknown"},
+    {"tag": "PF",  "di": "02060000", "side": "unknown"},
+    {"tag": "PFa", "di": "02060100", "side": "unknown"},
+    {"tag": "PFb", "di": "02060200", "side": "unknown"},
+    {"tag": "PFc", "di": "02060300", "side": "unknown"},
+    {"tag": "F",   "di": "02800002", "side": "unknown"}
+  ]
+}

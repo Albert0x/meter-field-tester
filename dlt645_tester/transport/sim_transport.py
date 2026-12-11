@@ -1,18 +1,17 @@
-"""内置模拟电表：无需硬件即可演示和测试全部功能。"""
+"""内置模拟 645 电表：无需硬件即可演示和测试全部功能（只在 8E1 下应答）。"""
 from __future__ import annotations
 
-import time
 from datetime import datetime
 from enum import Enum
 
 from ..protocol.frame import (
     WILDCARD_ADDRESS, ParseStatus, build_frame, encode_address, parse_frame,
 )
-from .base import Transport, TransportError
+from .base import FORMAT_8E1, SerialFormat
+from .sim_base import GARBLE_BYTES, SimBase
 
 __all__ = ["SimScenario", "SimTransport", "GARBLE_BYTES"]
 
-GARBLE_BYTES: bytes = bytes.fromhex("007F80F00F")
 ERR_NO_DATA = b"\x02"
 FOLLOW_DI = 0x04000403
 SINGLE_PHASE_UNSUPPORTED = {
@@ -45,6 +44,9 @@ _STATIC_VALUES: dict[int, bytes] = {
     0x02060000: _bcd("0987"), 0x02060100: _bcd("0987"),
     0x02060200: _bcd("0987"), 0x02060300: _bcd("0987"),
     0x02040000: _bcd("001234"), 0x02050000: _bcd("008216"),
+    0x02040100: _bcd("000411"), 0x02040200: _bcd("000402"), 0x02040300: _bcd("000421"),
+    0x02050100: _bcd("002732"), 0x02050200: _bcd("002668"), 0x02050300: _bcd("002816"),
+    0x04000306: _bcd("000080"), 0x04000307: _bcd("000001"),
     0x02800002: _bcd("5001"),
     0x00000000: _bcd("01234567"), 0x00010000: _bcd("01234012"), 0x00020000: _bcd("00000555"),
     0x04000403: _ascii("SIM-ASSET-0001", 32),
@@ -62,85 +64,23 @@ _BLOCKS = {
 }
 
 
-class SimTransport(Transport):
+class SimTransport(SimBase):
     def __init__(self, scenario: SimScenario = SimScenario.THREE_PHASE_2007, *,
                  address: str = "000012345678", meter_baud: int | None = None,
-                 baudrate: int = 2400, echo: bool = False, garble: bool = False,
-                 chunk_size: int = 0, delay: float = 0.0,
+                 baudrate: int = 2400, fmt: SerialFormat = FORMAT_8E1, echo: bool = False,
+                 garble: bool = False, chunk_size: int = 0, delay: float = 0.0,
                  fail_after_writes: int | None = None, reply_address: str | None = None,
                  reply_di: int | None = None, address_reply_data: bytes | None = None):
+        super().__init__(
+            meter_baud=meter_baud or (1200 if scenario is SimScenario.METER_1997 else 2400),
+            meter_format=FORMAT_8E1, baudrate=baudrate, fmt=fmt, echo=echo, garble=garble,
+            chunk_size=chunk_size, delay=delay, fail_after_writes=fail_after_writes)
         self.scenario = scenario
         self.reply_di = reply_di                      # 测试用：不论请求什么，都按这个数据标识应答
         self.address_reply_data = address_reply_data  # 测试用：读通信地址应答的数据域
         self.address = address
-        self.meter_baud = meter_baud or (1200 if scenario is SimScenario.METER_1997 else 2400)
-        self._baudrate = baudrate
-        self.echo = echo
-        self.garble = garble
-        self.chunk_size = chunk_size
-        self.delay = delay
-        self.fail_after_writes = fail_after_writes
         self.reply_address = reply_address
-        self._open = False
-        self._writes = 0
-        self._rx = bytearray()
-        self._available_at = 0.0
         self._pending_follow: tuple[int, bytes] | None = None
-
-    # --- Transport 接口 ---
-    def open(self) -> None:
-        self._open = True
-
-    def close(self) -> None:
-        self._open = False
-
-    @property
-    def is_open(self) -> bool:
-        return self._open
-
-    def write(self, data: bytes) -> None:
-        if not self._open:
-            raise TransportError("串口未打开")
-        if self.fail_after_writes is not None and self._writes >= self.fail_after_writes:
-            self._open = False
-            raise TransportError("模拟断开")
-        self._writes += 1
-        queued = bytes(data) if self.echo else b""
-        if self._baudrate == self.meter_baud:
-            reply = self._reply(data)
-            if self.garble and reply:
-                reply = GARBLE_BYTES
-            queued += reply
-        self._rx += queued
-        self._available_at = time.monotonic() + self.delay
-
-    def read(self, timeout: float) -> bytes:
-        if not self._open:
-            raise TransportError("串口未打开")
-        now = time.monotonic()
-        end = now + max(timeout, 0)
-        if self._rx and self._available_at <= end:
-            wait = self._available_at - now
-        else:
-            wait = end - now
-        if wait > 0:
-            time.sleep(wait)
-        if not self._rx or time.monotonic() < self._available_at:
-            return b""
-        size = self.chunk_size or len(self._rx)
-        chunk = bytes(self._rx[:size])
-        del self._rx[:size]
-        return chunk
-
-    def reset_input(self) -> None:
-        self._rx.clear()
-
-    @property
-    def baudrate(self) -> int:
-        return self._baudrate
-
-    def set_baudrate(self, baud: int) -> None:
-        self._baudrate = baud
 
     @property
     def name(self) -> str:

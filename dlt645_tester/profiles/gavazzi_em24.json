@@ -1,0 +1,53 @@
+{
+  "name": "Carlo Gavazzi EM24-DIN 三相电表",
+  "protocol": "modbus",
+  "baud": 9600,
+  "format": "8N1",
+  "verified": false,
+  "note": "来源：Carlo Gavazzi《EM24-DIN PFA, PFB & X models Communication Protocol》Version 4 Revision 0（2012-12-03）表 2.3-1，取自佳乐挪威子公司 https://www.gavazzi.no/wp-content/uploads/EM24_IS_CP.pdf 。说明书同时给 Modicon 地址(300001)和 Physical address(帧内地址)，本模板用 Physical address。功能码 03/04 等效（模板用 04），一次最多读 11 个寄存器。INT32 字序为低字在前（LSW→MSW），即 CDAB；INT16 正常。倍率：电压 Volt×10、电流 A×1000、功率 W/VA/var×10（模板折成 kW 等 0.0001）、PF×1000（负=容性）、频率 Hz×10、电能 kWh×10。E 取 kWh(+) TOT（0x003E）。变比：0x112C CT、0x112E VT，UINT32（同样 CDAB），值×0.1。说明书未写读数是一次还是二次值，side 填 unknown。串口：校验固定 None、1 停止位，波特率 4800/9600 可选，说明书未写出厂值（模板按 9600）。仅适用 EM24-DIN 老款（PFA/PFB/X）；新款 EM24 E1 / EM24-IS 用各自的协议文档，勿直接套用。",
+  "ratio": {
+    "ct": {
+      "func": 4,
+      "address": 4396,
+      "dtype": "u32",
+      "order": "CDAB",
+      "scale": 0.1
+    },
+    "pt": {
+      "func": 4,
+      "address": 4398,
+      "dtype": "u32",
+      "order": "CDAB",
+      "scale": 0.1
+    }
+  },
+  "points": [
+    {"tag": "E", "func": 4, "address": 62, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "kWh", "side": "unknown"},
+    {"tag": "P", "func": 4, "address": 40, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kW", "side": "unknown"},
+    {"tag": "Pa", "func": 4, "address": 18, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kW", "side": "unknown"},
+    {"tag": "Pb", "func": 4, "address": 20, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kW", "side": "unknown"},
+    {"tag": "Pc", "func": 4, "address": 22, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kW", "side": "unknown"},
+    {"tag": "S", "func": 4, "address": 42, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kVA", "side": "unknown"},
+    {"tag": "Sa", "func": 4, "address": 24, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kVA", "side": "unknown"},
+    {"tag": "Sb", "func": 4, "address": 26, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kVA", "side": "unknown"},
+    {"tag": "Sc", "func": 4, "address": 28, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kVA", "side": "unknown"},
+    {"tag": "Q", "func": 4, "address": 44, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kvar", "side": "unknown"},
+    {"tag": "Qa", "func": 4, "address": 30, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kvar", "side": "unknown"},
+    {"tag": "Qb", "func": 4, "address": 32, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kvar", "side": "unknown"},
+    {"tag": "Qc", "func": 4, "address": 34, "dtype": "i32", "order": "CDAB", "scale": 0.0001, "unit": "kvar", "side": "unknown"},
+    {"tag": "Ua", "func": 4, "address": 0, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Ub", "func": 4, "address": 2, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Uc", "func": 4, "address": 4, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Uab", "func": 4, "address": 6, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Ubc", "func": 4, "address": 8, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Uca", "func": 4, "address": 10, "dtype": "i32", "order": "CDAB", "scale": 0.1, "unit": "V", "side": "unknown"},
+    {"tag": "Ia", "func": 4, "address": 12, "dtype": "i32", "order": "CDAB", "scale": 0.001, "unit": "A", "side": "unknown"},
+    {"tag": "Ib", "func": 4, "address": 14, "dtype": "i32", "order": "CDAB", "scale": 0.001, "unit": "A", "side": "unknown"},
+    {"tag": "Ic", "func": 4, "address": 16, "dtype": "i32", "order": "CDAB", "scale": 0.001, "unit": "A", "side": "unknown"},
+    {"tag": "PFa", "func": 4, "address": 50, "dtype": "i16", "order": "ABCD", "scale": 0.001, "unit": "", "side": "unknown"},
+    {"tag": "PFb", "func": 4, "address": 51, "dtype": "i16", "order": "ABCD", "scale": 0.001, "unit": "", "side": "unknown"},
+    {"tag": "PFc", "func": 4, "address": 52, "dtype": "i16", "order": "ABCD", "scale": 0.001, "unit": "", "side": "unknown"},
+    {"tag": "PF", "func": 4, "address": 53, "dtype": "i16", "order": "ABCD", "scale": 0.001, "unit": "", "side": "unknown"},
+    {"tag": "F", "func": 4, "address": 55, "dtype": "i16", "order": "ABCD", "scale": 0.1, "unit": "Hz", "side": "unknown"}
+  ]
+}

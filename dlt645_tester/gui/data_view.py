@@ -17,6 +17,9 @@ STATUS_COLORS = {
     RowStatus.INFO: "#1565C0",
     RowStatus.PROBE_YES: "#EF6C00",
     RowStatus.PROBE_NO: "#C62828",
+    RowStatus.NOTICE: "#EF6C00",
+    RowStatus.TIP: "#1565C0",
+    RowStatus.FOUND: "#2E7D32",
 }
 
 

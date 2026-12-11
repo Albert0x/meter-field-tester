@@ -1,0 +1,27 @@
+{
+  "name": "施耐德 iEM3255 三相电表（经 CT）",
+  "protocol": "modbus",
+  "baud": 19200,
+  "format": "8E1",
+  "verified": false,
+  "note": "来源：Schneider Electric《iEM3100/iEM3200/iEM3300 series User manual》DOCA0005EN-14（08/2023）Modbus register list，PDF 见 https://docs.rs-online.com/8423/A700000014066047.pdf ；与 DOCA0005EN-05 https://docs.rs-online.com/4cb7/0900766b81371165.pdf 寄存器号一致。说明书 -14 版有 Address(hex，帧内地址) 与 Register(十进制，=Address+1) 两列，本模板用 Address 列（如 Register 3000 → 0x0BB7=2999）。功能码 03，测量值 Float32（ABCD）；电能用 Float32 的 Register 45100（0xB02B）Total Active Energy Import，-14 版单位 kWh（-05 版此处写 Wh，以新版为准，接表后核对数量级）。也有 Int64(Wh) 版本 Register 3204（0x0C83），本工具不支持 64 位故未用。总功率因数 Register 3084 用 -2~2 的四象限编码（>1 表示容性），不是普通 PF，故未收录。分相无功/视在本型号无。说明书未明确读数为一次值还是二次值，side 填 unknown；变比相关寄存器：VT Primary 2026(Float32)、VT Secondary 2028、CT Primary 2030、CT Secondary 2031（Register 号，帧地址再减 1），CT 变比需 一次/二次 自行相除，故未填 ratio。串口：说明书只列选项（波特率 19200/38400/9600，校验 Even/Odd/None，1 停止位），19200 8E1 取自选项表首项，出厂值请以表上菜单为准。",
+  "points": [
+    {"tag": "E", "func": 3, "address": 45099, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kWh", "side": "unknown"},
+    {"tag": "P", "func": 3, "address": 3059, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kW", "side": "unknown"},
+    {"tag": "Pa", "func": 3, "address": 3053, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kW", "side": "unknown"},
+    {"tag": "Pb", "func": 3, "address": 3055, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kW", "side": "unknown"},
+    {"tag": "Pc", "func": 3, "address": 3057, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kW", "side": "unknown"},
+    {"tag": "Q", "func": 3, "address": 3067, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kvar", "side": "unknown"},
+    {"tag": "S", "func": 3, "address": 3075, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "kVA", "side": "unknown"},
+    {"tag": "Ia", "func": 3, "address": 2999, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "A", "side": "unknown"},
+    {"tag": "Ib", "func": 3, "address": 3001, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "A", "side": "unknown"},
+    {"tag": "Ic", "func": 3, "address": 3003, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "A", "side": "unknown"},
+    {"tag": "Uab", "func": 3, "address": 3019, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "Ubc", "func": 3, "address": 3021, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "Uca", "func": 3, "address": 3023, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "Ua", "func": 3, "address": 3027, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "Ub", "func": 3, "address": 3029, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "Uc", "func": 3, "address": 3031, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "V", "side": "unknown"},
+    {"tag": "F", "func": 3, "address": 3109, "dtype": "f32", "order": "ABCD", "scale": 1, "unit": "Hz", "side": "unknown"}
+  ]
+}

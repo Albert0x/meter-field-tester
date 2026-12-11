@@ -34,6 +34,9 @@ class RowStatus(Enum):
     INFO = "手动输入"
     PROBE_YES = "已应答（1997 表）"
     PROBE_NO = "无应答"
+    NOTICE = "注意"
+    TIP = "提示"
+    FOUND = "发现设备"
 
 
 @dataclass(frozen=True)

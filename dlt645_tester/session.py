@@ -22,7 +22,8 @@ from .protocol.frame import (
 from .transport.base import Transport
 
 __all__ = [
-    "StopRequested", "Outcome", "VALID_FRAME_OUTCOMES", "HINTS", "LogEntry", "Settings", "ReadResult", "Session",
+    "StopRequested", "Outcome", "VALID_FRAME_OUTCOMES", "RETRYABLE", "HINTS", "LogEntry", "Settings", "ReadResult",
+    "SessionBase", "Session",
 ]
 
 
@@ -97,7 +98,9 @@ def _raw_decoder(payload: bytes) -> Decoded:
     return Decoded(text, None, True, "未收录的数据项")
 
 
-class Session:
+class SessionBase:
+    """各协议会话共用：日志、停止检查、设置。"""
+
     def __init__(self, transport: Transport, on_log: Callable[[LogEntry], None],
                  settings: Settings | None = None, stop_event: threading.Event | None = None):
         self.transport = transport
@@ -111,6 +114,18 @@ class Session:
 
     def info(self, text: str) -> None:
         self._log("info", text)
+
+    def _check_stop(self) -> None:
+        if self.stop_event.is_set():
+            self._log("info", "■ 已停止（用户操作）")
+            raise StopRequested()
+
+    def _char_time_s(self) -> float:
+        return self.transport.serial_format.bits_per_char / max(self.transport.baudrate, 1)
+
+
+class Session(SessionBase):
+    """DL/T 645 会话。"""
 
     # --- 单次收发 ---
     def _exchange(self, request: bytes, version: Version, label: str, expect_address: str | None,
@@ -163,6 +178,14 @@ class Session:
             now = time.monotonic()
             deadline = last + settings.inter_byte_s if last is not None else t0 + settings.timeout_s
             if now >= deadline or now >= hard_deadline:
+                # 判超时前再取一次已到达的字节：发送后写日志等操作可能占满了等待时间，
+                # 此时应答其实已在缓冲区里，不能误报「未收到任何字节」
+                chunk = self.transport.read(0)
+                if chunk and now < hard_deadline:
+                    buf += chunk
+                    last = time.monotonic()
+                    continue
+                buf += chunk
                 break
             chunk = self.transport.read(min(deadline - now, READ_SLICE_S))
             if chunk:
@@ -232,15 +255,10 @@ class Session:
             return f"应答数据标识 {got} 与请求 {want} 不符（可能是迟到的应答或总线上其他设备在抄表）"
         return ""
 
-    def _check_stop(self) -> None:
-        if self.stop_event.is_set():
-            self._log("info", "■ 已停止（用户操作）")
-            raise StopRequested()
-
     def _max_wait_s(self) -> float:
         """单次接收的总上限：超时 + 收完一帧最长数据的时间 + 一个字节间隔（防止噪声不断时无限等待）。"""
         frame_bytes = len(PREAMBLE) + 12 + MAX_DATA_LEN
-        return (self.settings.timeout_s + frame_bytes * 11 / max(self.transport.baudrate, 1)
+        return (self.settings.timeout_s + frame_bytes * self._char_time_s()
                 + self.settings.inter_byte_s)
 
     @staticmethod

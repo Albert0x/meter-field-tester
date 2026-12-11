@@ -1,0 +1,19 @@
+{
+  "name": "有人 USR-IR-485RTU 红外读表头（645-2007 转 Modbus）",
+  "protocol": "modbus",
+  "baud": 9600,
+  "format": "8N1",
+  "verified": true,
+  "note": "来源：usr.cn wiki「USR-IR-485RTU协议对照表.pdf」；圣晖 2026-12-10 红外B 实测确认地址/类型/系数。出厂站号均为 1，同一总线多个头需改站号；调试后须断开蓝牙，否则 485 不通；超时建议≥1500ms。没有频率。单费率表读分时电能（2002~2008）会回异常码 04，本模板只读单点不受影响。读头只转发电表的值，一次/二次取决于下面的电表（圣晖红外A 需 ×120），故 side 为 unknown。",
+  "points": [
+    {"tag": "E",  "func": 3, "address": 2000, "dtype": "u32", "order": "ABCD", "scale": 0.01,   "unit": "kWh", "side": "unknown"},
+    {"tag": "P",  "func": 3, "address": 2028, "dtype": "i32", "order": "ABCD", "scale": 0.0001, "unit": "kW",  "side": "unknown"},
+    {"tag": "PF", "func": 3, "address": 2044, "dtype": "i16", "order": "ABCD", "scale": 0.001,  "unit": "",    "side": "unknown"},
+    {"tag": "Ua", "func": 3, "address": 2048, "dtype": "u16", "order": "ABCD", "scale": 0.1,    "unit": "V",   "side": "unknown"},
+    {"tag": "Ub", "func": 3, "address": 2049, "dtype": "u16", "order": "ABCD", "scale": 0.1,    "unit": "V",   "side": "unknown"},
+    {"tag": "Uc", "func": 3, "address": 2050, "dtype": "u16", "order": "ABCD", "scale": 0.1,    "unit": "V",   "side": "unknown"},
+    {"tag": "Ia", "func": 3, "address": 2051, "dtype": "i32", "order": "ABCD", "scale": 0.001,  "unit": "A",   "side": "unknown"},
+    {"tag": "Ib", "func": 3, "address": 2053, "dtype": "i32", "order": "ABCD", "scale": 0.001,  "unit": "A",   "side": "unknown"},
+    {"tag": "Ic", "func": 3, "address": 2055, "dtype": "i32", "order": "ABCD", "scale": 0.001,  "unit": "A",   "side": "unknown"}
+  ]
+}
