@@ -10,7 +10,9 @@
 
 当前构建验证使用 Qt、PySide6 Essentials 与 Shiboken 6.12.1。Qt for Python 源码归档包含 PySide6 和 Shiboken。分发所用版本变更时，更新归档地址和组件清单。 [Qt 6.12.1 源码归档](https://download.qt.io/official_releases/qt/6.12/6.12.1/single/) · [Qt for Python 6.12.1 源码归档](https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.12.1-src/)
 
-按构建清单保留其他随包组件的版权和许可声明。当前目录版还包含 CPython 及其原生依赖、pySerial、PyInstaller 引导程序和 Microsoft 运行库。Qt 自带的插件及其第三方组件也要纳入检查。 [Qt 第三方组件清单](https://doc.qt.io/qt-6.12/licenses-used-in-qt.html) · [Qt 官方分发要求](https://www.qt.io/development/open-source-lgpl-obligations)
+按构建清单保留其他随包组件的版权和许可声明。公开 ZIP 包含 CPython 及其原生依赖、pySerial 和 PyInstaller 引导程序，Microsoft Visual C++ 运行库由 Windows 环境提供。Qt 自带的插件及其第三方组件也要纳入检查。 [Qt 第三方组件清单](https://doc.qt.io/qt-6.12/licenses-used-in-qt.html) · [Qt 官方分发要求](https://www.qt.io/development/open-source-lgpl-obligations)
+
+制作公开 ZIP 时，在目录版构建命令中排除未使用的 `PySide6.QtNetwork`、`_hashlib` 和 `_ssl`，并检查产物中没有 OpenSSL 文件。压缩时排除可由 Windows 或官方 x64 Redistributable 提供的 UCRT、MSVC 运行库，以及应用无需的软件 OpenGL 回退库 `opengl32sw.dll`。在 Release 中附上 SHA-256 校验文件和 Microsoft 运行库下载说明。
 
 ## 替换库与发布验证
 

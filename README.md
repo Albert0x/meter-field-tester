@@ -11,7 +11,7 @@ Windows 桌面工具，通过 USB 转 RS-485 连接电表，用于检查通讯�
 
 ## 下载与运行
 
-GitHub 当前提供源码下载。Windows 预编译附件正在更新，现阶段请按下方「从源码运行」启动。 [查看发布记录](https://github.com/Albert0x/meter-field-tester/releases)
+下载 Windows x64 目录版 ZIP，解压整个目录后双击「电表调试工具.exe」。如果系统缺少 Visual C++ 运行库，请安装 Microsoft 官方的 v14 x64 Redistributable。 [下载最新版](https://github.com/Albert0x/meter-field-tester/releases/latest) · [Microsoft 运行库下载](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
 
 ### 不接电表，先用模拟模式
 
